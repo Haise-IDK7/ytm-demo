@@ -71,13 +71,28 @@ jobs:
           [[ "$(adb shell getprop sys.boot_completed | tr -d "\r")" == 1 ]]
           adb install -g "$RUNNER_TEMP/apk/ytm-demo-android.apk"
           package=io.github.haiseidk7.ytmdemo
+          adb shell dumpsys deviceidle whitelist "+$package"
           adb shell am start -W -n "$package/.MainActivity" | tee "$RUNNER_TEMP/launch.txt"
           grep -q '^Status: ok' "$RUNNER_TEMP/launch.txt"
           sleep 15
           adb shell pidof "$package"
           adb logcat -b crash -d > "$RUNNER_TEMP/android-crashes.log"
           if grep -F "$package" "$RUNNER_TEMP/android-crashes.log"; then exit 1; fi
+          adb shell dumpsys activity activities > "$RUNNER_TEMP/activity.txt"
+          grep -E "topResumedActivity.*$package/.MainActivity" "$RUNNER_TEMP/activity.txt"
           adb exec-out screencap -p > "$RUNNER_TEMP/android-start.png"
+
+          adb shell am start -W -a android.intent.action.VIEW \
+            -d 'https://music.youtube.com/watch?v=51zjlMhdSTE' -n "$package/.MainActivity"
+          for _ in {1..12}; do
+            adb shell dumpsys media_session > "$RUNNER_TEMP/media-session.txt"
+            if grep -A 16 -F "package=$package" "$RUNNER_TEMP/media-session.txt" | grep -E 'state=PlaybackState \{state=3[, ]'; then
+              echo 'Android MediaSession reported playing.'
+              break
+            fi
+            sleep 5
+          done
+          adb exec-out screencap -p > "$RUNNER_TEMP/android-playback.png"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
         with:
@@ -87,3 +102,6 @@ jobs:
             ${{ runner.temp }}/android-crashes.log
             ${{ runner.temp }}/launch.txt
             ${{ runner.temp }}/android-start.png
+            ${{ runner.temp }}/android-playback.png
+            ${{ runner.temp }}/media-session.txt
+            ${{ runner.temp }}/activity.txt
