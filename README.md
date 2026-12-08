@@ -112,6 +112,14 @@ Update checks use GitHub's API, which allows 60 requests an hour without a token
 
 ytm-rs collects nothing about you; see [Privacy](PRIVACY.md) for every service it talks to and why.
 
+### Android preview
+
+[Download the Android preview](https://github.com/Haise-IDK7/ytm-demo/actions/runs/48161131562/artifacts/16220155582) from GitHub Actions while signed in. Unzip the download and open `ytm-demo-android.apk` on your Android device. The package includes ARM64 and x86-64 builds and requires Android 8.0 or later.
+
+This preview uses the GPL-3.0 [Enormeer Android port](https://github.com/Zyd93/enormeer-ytm-rs/tree/b37bbba9952f3cd38e825e5b32a2088f443c6799) of ytm-rs. It uses a test signing key. Features added to the desktop branch since the port diverged are still being evaluated for Android, including album shuffle for unplayed tracks and recent queue and download actions.
+
+[Build and test results](https://github.com/Haise-IDK7/ytm-demo/actions/runs/48161131562) · [Android build script](android/build-preview.sh)
+
 <details open>
 <summary><b>Windows</b></summary>
 
