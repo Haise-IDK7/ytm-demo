@@ -1,0 +1,89 @@
+name: Android device check
+
+on:
+  push:
+    branches: [android-preview]
+    paths:
+      - .github/workflows/android-device-check.yml
+  workflow_dispatch:
+    inputs:
+      artifact_run_id:
+        description: GitHub Actions run containing the signed preview APK
+        required: true
+        type: string
+
+permissions:
+  actions: read
+  contents: read
+
+jobs:
+  emulator:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      APK_RUN: ${{ inputs.artifact_run_id || '48161131562' }}
+    steps:
+      - name: Download and check the built APK
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/apk"
+          gh run download "$APK_RUN" --repo "$GITHUB_REPOSITORY" --name ytm-demo-android --dir "$RUNNER_TEMP/apk"
+          cd "$RUNNER_TEMP/apk"
+          sha256sum -c SHA256SUMS
+      - name: Set up Android 15
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y openjdk-17-jdk-headless unzip
+          export JAVA_HOME=/usr/lib/jvm/java-17-openjdk-amd64
+          export ANDROID_HOME="$RUNNER_TEMP/android-sdk"
+          export ANDROID_SDK_ROOT="$ANDROID_HOME"
+          curl --fail --silent --show-error --location --retry 3 \
+            https://dl.google.com/android/repository/commandlinetools-linux-15641748_latest.zip \
+            --output "$RUNNER_TEMP/android-tools.zip"
+          printf '%s  %s\n' 63523a02a975a81102238566f2a16c057d52301e "$RUNNER_TEMP/android-tools.zip" | sha1sum -c
+          mkdir -p "$ANDROID_HOME/cmdline-tools"
+          unzip -q "$RUNNER_TEMP/android-tools.zip" -d "$ANDROID_HOME/cmdline-tools"
+          mv "$ANDROID_HOME/cmdline-tools/cmdline-tools" "$ANDROID_HOME/cmdline-tools/21.0"
+          sdkmanager="$ANDROID_HOME/cmdline-tools/21.0/bin/sdkmanager"
+          set +o pipefail
+          yes | "$sdkmanager" --licenses > /dev/null
+          set -o pipefail
+          "$sdkmanager" "platform-tools" emulator "system-images;android-35;google_apis;x86_64"
+          printf '%s\n' "JAVA_HOME=$JAVA_HOME" "ANDROID_HOME=$ANDROID_HOME" "ANDROID_SDK_ROOT=$ANDROID_HOME" "ANDROID_AVD_HOME=$RUNNER_TEMP/avd" >> "$GITHUB_ENV"
+          printf '%s\n' "$JAVA_HOME/bin" "$ANDROID_HOME/cmdline-tools/21.0/bin" "$ANDROID_HOME/platform-tools" "$ANDROID_HOME/emulator" >> "$GITHUB_PATH"
+      - name: Install and open the APK
+        run: |
+          set -euo pipefail
+          if [ -e /dev/kvm ]; then sudo chmod a+rw /dev/kvm; fi
+          mkdir -p "$ANDROID_AVD_HOME"
+          printf 'no\n' | avdmanager create avd -n ytm-smoke -p "$ANDROID_AVD_HOME/ytm-smoke.avd" -k "system-images;android-35;google_apis;x86_64"
+          emulator -list-avds | tee "$RUNNER_TEMP/avds.txt"
+          grep -qx 'ytm-smoke' "$RUNNER_TEMP/avds.txt"
+          emulator -avd ytm-smoke -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader > "$RUNNER_TEMP/emulator.log" 2>&1 &
+          pid=$!
+          trap 'adb emu kill || true; tail -40 "$RUNNER_TEMP/emulator.log"' EXIT
+          for _ in {1..120}; do
+            kill -0 "$pid"
+            if [[ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d "\r" || true)" == 1 ]]; then break; fi
+            sleep 5
+          done
+          [[ "$(adb shell getprop sys.boot_completed | tr -d "\r")" == 1 ]]
+          adb install -g "$RUNNER_TEMP/apk/ytm-demo-android.apk"
+          package=io.github.haiseidk7.ytmdemo
+          adb shell am start -W -n "$package/.MainActivity" | tee "$RUNNER_TEMP/launch.txt"
+          grep -q '^Status: ok' "$RUNNER_TEMP/launch.txt"
+          sleep 15
+          adb shell pidof "$package"
+          adb logcat -b crash -d > "$RUNNER_TEMP/android-crashes.log"
+          if grep -F "$package" "$RUNNER_TEMP/android-crashes.log"; then exit 1; fi
+          adb exec-out screencap -p > "$RUNNER_TEMP/android-start.png"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: android-device-check
+          path: |
+            ${{ runner.temp }}/emulator.log
+            ${{ runner.temp }}/android-crashes.log
+            ${{ runner.temp }}/launch.txt
+            ${{ runner.temp }}/android-start.png
