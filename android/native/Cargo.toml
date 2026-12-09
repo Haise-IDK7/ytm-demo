@@ -1,0 +1,22 @@
+[package]
+name = "ytm-android-probe"
+version = "0.4.1"
+edition = "2024"
+license = "GPL-3.0-only"
+publish = false
+
+[lib]
+name = "ytm_android_probe"
+crate-type = ["cdylib"]
+
+[target.'cfg(target_os = "android")'.dependencies]
+android-activity = { version = "=0.6.1", features = ["game-activity"] }
+android_logger = "=0.15.1"
+eframe = { version = "=0.37.0", default-features = false, features = ["glow", "default_fonts", "android-game-activity"] }
+rodio = { version = "=0.22.2", default-features = false, features = ["playback"] }
+fluent-templates = "=0.15.1"
+log = "=0.4.34"
+
+[patch.crates-io]
+epaint = { path = "../../vendor/epaint" }
+winit = { path = "../../vendor/winit" }

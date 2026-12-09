@@ -1,0 +1,87 @@
+# Android parity — approved plan, phase 1 in progress
+
+Upstream: grapedjuice/ytm-rs (GPL-3.0). Base: dfe626467e94ebe42d41f7d1c1eed7ed622b9287.
+All classifications below are forecasts, not tested Android capabilities.
+P = Portable without changes to the core; A = Android adaptation; D = degraded/unavailable;
+N = not applicable. Actual status: untested/unimplemented unless explicitly noted.
+
+| Feature | Plan | Android approach |
+| --- | --- | --- |
+| Personalized feed | A | Existing backend, compatible authorized session required |
+| Explore and search | A | Existing backend, touch and IME |
+| Likes, library, history, saved albums, playlists | A | Authentication dependent |
+| Music uploads and playlist covers | A | SAF / ContentResolver |
+| Podcasts | P | Existing models and API |
+| Reorder and filter lists | A | Touch drag, long press, search |
+| Google login | D | Embedded login may be blocked; browser OAuth does not yield session cookies |
+| Spotify login | D | Evaluate official OAuth PKCE and scopes |
+| Queue, radio, autoplay, repeat | A | Controller independent of UI |
+| Shuffle and Smart shuffle | A | Controller independent of UI |
+| Gapless and prefetch | P | Existing audio engine |
+| Crossfade | P | Existing mixer |
+| A-B repeat and sleep timer | A | Touch and independent timer |
+| Skip silence | P | Existing processing |
+| Keep screen on | A | Android window flag |
+| Normalization and EQ | P | Existing DSP |
+| Speed, pitch and transpose | P | Existing DSP |
+| Local speakers, headphones and Bluetooth | A | CPAL and Android routes, focus, noisy events |
+| AirPlay and Chromecast | A | mDNS and multicast validation |
+| Opus quality and Premium | A | Account and authorized stream dependent |
+| Prefer album recording | P | Existing selection |
+| Music videos | A | OpenH264; evaluate MediaCodec |
+| SponsorBlock | P | Existing logic, independent controller |
+| Recognize song | D | Microphone; consent-based capture API 29+ where allowed |
+| Explicit filter and Restricted Mode | P | Existing backend |
+| Age-restricted fallback | D | No downloaded yt-dlp/Node desktop executables; report unsupported |
+| Background and screen-off playback | A | Foreground service, MediaSession and partial wake lock |
+| M4A/Opus downloads | A | MediaStore / SAF and existing tag writers |
+| Cover and embedded LRC | P | Existing writers |
+| Album and playlist folders | A | Scoped storage |
+| Keep playlist downloaded | A | Persistent scheduled work |
+| Offline library | A | Private files and persistent URIs |
+| Credentials | A | Android Keystore and encrypted private data |
+| Karaoke lyrics | A | Existing layout, playback clock |
+| Romanization, translation, offsets | P | Existing logic |
+| Animated backgrounds | A | Mobile GPU and effect reduction |
+| Visualizer | A | Existing FFT, pacing |
+| 30 themes, light/dark | A | Responsive layouts |
+| Frosted glass | A | In-app effect |
+| Fonts | A | Bundled fonts and SAF |
+| Accent, theme.conf and zoom | A | File import and touch sizing |
+| Fullscreen and artwork-only | A | System insets / immersive |
+| 21 languages and region | A | Existing locale resources and platform locale |
+| Listen together | A | Existing relay, independent controller |
+| Jam links | A | Intent filters, verified App Links only on controlled domain |
+| Spotify transfer | A | Public links; private access subject to auth |
+| Last.fm | A | Browser, Keystore, CI secrets and service |
+| ListenBrainz | A | Keystore and service |
+| Discord Rich Presence | D | Desktop IPC unavailable in initial version |
+| System media controls | A | MediaSession and notification |
+| Taskbar thumbnail | N | No taskbar |
+| Tray | N | Playback service instead |
+| Desktop autostart | N | Do not autostart playback |
+| Song notifications | A | Android notification |
+| Startup page | P | Existing preference |
+| Sidebar | A | Mobile navigation |
+| Accessibility | A | Test TalkBack |
+| Desktop titlebar | N | Mobile app bar |
+| Mica/Acrylic | N | Desktop-only; in-app alternatives |
+| Touch swipes | A | Touch targets and insets |
+| Mini player and pill | A | In-app strip; PiP optional |
+| Global shortcuts | D | Media buttons only |
+| Proxy | A | Android system proxy |
+| Backup stream | A | Validate authorized resolution |
+| Updates | A | Fork release notification, no desktop installer |
+| Nightly | A | Separate Android channel if needed |
+| IME, orientation, back | A | GameActivity, native lifecycle and insets |
+
+## Phase 1 evidence
+
+- Separate native development probe and Gradle project added; desktop Cargo manifest,
+  lockfile, and production Rust source remain unchanged.
+- Probe tests eframe UI callback, editable field and a short rodio sine tone.
+  It is not the real Home page or a song; no parity row is marked complete.
+- Local shell cannot resolve github.com and has no cargo/rustc/adb/sdkmanager/Gradle.
+  No local compilation or emulator run was possible. CI results must be checked.
+- Initial native lock resolution and actual dependency/API compatibility are pending.
+- PR must not be opened until required desktop clippy/tests and app runtime tests pass.

@@ -1,0 +1,117 @@
+name: Android integration probe
+on:
+  push:
+    branches: [android]
+    paths:
+      - 'android/**'
+      - 'locales/en-US/android-probe.ftl'
+      - '.github/workflows/android-smoke.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+concurrency:
+  group: android-probe-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      RUST_VERSION: 1.100.1
+    steps:
+      - uses: actions/checkout@v5
+      - name: Install toolchain
+        run: |
+          echo "JAVA_HOME=$JAVA_HOME_17_X64" >> "$GITHUB_ENV"
+          rustup toolchain install "$RUST_VERSION"
+          rustup target add --toolchain "$RUST_VERSION" aarch64-linux-android x86_64-linux-android
+          cargo +"$RUST_VERSION" install cargo-ndk --version 4.1.2 --locked
+          (set +o pipefail; yes | sdkmanager --licenses >/dev/null)
+          sdkmanager "platform-tools" "platforms;android-37" "build-tools;36.0.0" "ndk;28.2.13676358" "emulator" "system-images;android-35;google_apis;x86_64"
+          echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/28.2.13676358" >> "$GITHUB_ENV"
+      - name: Install Gradle
+        run: |
+          cd "$RUNNER_TEMP"
+          curl --fail --location --silent --show-error -O https://services.gradle.org/distributions/gradle-9.3.1-bin.zip
+          curl --fail --location --silent --show-error -O https://services.gradle.org/distributions/gradle-9.3.1-bin.zip.sha256
+          printf '%s  %s\n' "$(cat gradle-9.3.1-bin.zip.sha256)" gradle-9.3.1-bin.zip | sha256sum -c -
+          unzip -q gradle-9.3.1-bin.zip
+          echo "$RUNNER_TEMP/gradle-9.3.1/bin" >> "$GITHUB_PATH"
+      - name: Resolve initial native lock
+        run: |
+          if test -f android/native/Cargo.lock; then
+            cargo +"$RUST_VERSION" metadata --manifest-path android/native/Cargo.toml --locked --format-version 1 > /dev/null
+          else
+            cp Cargo.lock android/native/Cargo.lock
+            cargo +"$RUST_VERSION" metadata --manifest-path android/native/Cargo.toml --format-version 1 > /dev/null
+          fi
+      - name: Build both Android ABIs
+        run: |
+          cargo +"$RUST_VERSION" ndk -t arm64-v8a -t x86_64 --platform 26 -o android/app/src/main/jniLibs build --manifest-path android/native/Cargo.toml --locked
+          test -f android/app/src/main/jniLibs/arm64-v8a/libytm_android_probe.so
+          test -f android/app/src/main/jniLibs/x86_64/libytm_android_probe.so
+      - name: Assemble debug APK
+        run: |
+          gradle -p android :app:assembleDebug --no-daemon
+          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --verbose android/app/build/outputs/apk/debug/app-debug.apk
+          sha256sum android/app/build/outputs/apk/debug/app-debug.apk > android/app/build/outputs/apk/debug/SHA256SUMS.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: android-probe-debug-not-for-distribution
+          path: |
+            android/app/build/outputs/apk/debug/app-debug.apk
+            android/app/build/outputs/apk/debug/SHA256SUMS.txt
+            android/native/Cargo.lock
+          if-no-files-found: error
+      - name: Boot API 35 emulator and check UI callback
+        run: |
+          test -e /dev/kvm
+          sudo chmod a+rw /dev/kvm
+          echo no | avdmanager create avd -n ytm-probe -k 'system-images;android-35;google_apis;x86_64' --force
+          "$ANDROID_HOME/emulator/emulator" -avd ytm-probe -no-window -no-snapshot -no-boot-anim -gpu swiftshader_indirect > "$RUNNER_TEMP/emulator.log" 2>&1 &
+          timeout 300 adb wait-for-device
+          timeout 300 bash -c 'until [ "$(adb shell getprop sys.boot_completed | tr -d "\r")" = 1 ]; do sleep 2; done'
+          adb shell input keyevent 82
+          adb install -r android/app/build/outputs/apk/debug/app-debug.apk
+          adb logcat -c
+          adb shell am start -W -n com.haiseidk7.ytmrs/.MainActivity
+          timeout 60 bash -c 'until adb logcat -d -s YtmAndroidProbe | grep -F "PROBE_UI_FRAME"; do sleep 2; done'
+          adb shell pidof com.haiseidk7.ytmrs
+          adb exec-out screencap -p > "$RUNNER_TEMP/probe-screen.png"
+      - name: Collect emulator diagnostics
+        if: always()
+        run: adb logcat -d > "$RUNNER_TEMP/probe-logcat.txt" || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: android-probe-diagnostics
+          path: |
+            ${{ runner.temp }}/probe-logcat.txt
+            ${{ runner.temp }}/emulator.log
+            ${{ runner.temp }}/probe-screen.png
+      - name: Stop emulator
+        if: always()
+        run: adb emu kill || true
+
+  desktop:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-22.04]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v5
+      - name: Install Rust
+        run: rustup toolchain install 1.100.1 --component clippy
+      - name: Linux dependencies
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libasound2-dev libgtk-3-dev libwebkit2gtk-4.1-dev libxdo-dev libayatana-appindicator3-dev libdbus-1-dev
+      - run: cargo +1.100.1 check --locked
+      - run: cargo +1.100.1 build --release --locked
+      - run: cargo +1.100.1 test --locked
+      - run: cargo +1.100.1 clippy --locked --all-targets -- -D warnings
