@@ -68,9 +68,25 @@ jobs:
           cargo +"$RUST_VERSION" ndk -t arm64-v8a -t x86_64 --platform 26 -o android/app/src/main/jniLibs build --manifest-path android/native/Cargo.toml --locked
           test -f android/app/src/main/jniLibs/arm64-v8a/libytm_android_probe.so
           test -f android/app/src/main/jniLibs/x86_64/libytm_android_probe.so
+      - name: Restore Gradle dependency cache
+        id: gradle-cache
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: ~/.gradle/caches/modules-2
+          key: android-gradle-9.3.1-${{ runner.os }}-${{ hashFiles('android/**/*.gradle.kts', 'android/gradle.properties') }}
       - name: Assemble debug APK
+        shell: bash
         run: |
-          gradle -p android :app:assembleDebug --no-daemon
+          set -o pipefail
+          for attempt in 1 2 3; do
+            if gradle -p android :app:assembleDebug --no-daemon --max-workers=2 2>&1 | tee "$RUNNER_TEMP/gradle-build.log"; then
+              break
+            fi
+            if [ "$attempt" = 3 ] || ! grep -Ei '429|Too Many Requests|503 Service Unavailable|Read timed out|Connection reset' "$RUNNER_TEMP/gradle-build.log"; then
+              exit 1
+            fi
+            sleep "$((attempt * 45))"
+          done
           "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --verbose android/app/build/outputs/apk/debug/app-debug.apk
           sha256sum android/app/build/outputs/apk/debug/app-debug.apk > android/app/build/outputs/apk/debug/SHA256SUMS.txt
       - uses: actions/upload-artifact@v4
@@ -81,6 +97,12 @@ jobs:
             android/app/build/outputs/apk/debug/SHA256SUMS.txt
             android/native/Cargo.lock
           if-no-files-found: error
+      - name: Save Gradle dependency cache
+        if: steps.gradle-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: ~/.gradle/caches/modules-2
+          key: ${{ steps.gradle-cache.outputs.cache-primary-key }}
       - name: Install emulator and system image
         run: |
           sdkmanager "emulator"

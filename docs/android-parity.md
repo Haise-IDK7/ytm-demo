@@ -119,3 +119,10 @@ N = not applicable. Actual status: untested/unimplemented unless explicitly note
   emulator exits and prints startup diagnostics. The generated Cargo.lock was
   recovered from that run's complete PROBE_LOCK output and committed; next CI
   checks it with --locked. No real Home page or song playback yet.
+
+- CI run 48317966047: committed native lock validated; both Android ABIs built;
+  Windows and Linux checks, builds, tests and Clippy passed. Gradle assembly
+  failed during dependency resolution because Maven Central returned HTTP 429
+  (Too Many Requests), before the emulator test. Added bounded retries on
+  transient network errors, limited Gradle workers, and cached resolved Maven
+  dependencies before emulator execution. Correction pending CI validation.
