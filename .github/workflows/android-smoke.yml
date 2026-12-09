@@ -4,6 +4,7 @@ on:
     branches: [android]
     paths:
       - 'android/**'
+      - 'src/i18n.rs'
       - 'locales/en-US/android-probe.ftl'
       - '.github/workflows/android-smoke.yml'
   workflow_dispatch:
@@ -29,12 +30,20 @@ jobs:
         with:
           cmdline-tools-version: '15859902'
           packages: 'platform-tools'
-      - name: Install toolchain
+      - name: Install Rust and cargo-ndk
         run: |
           rustup toolchain install "$RUST_VERSION"
           rustup target add --toolchain "$RUST_VERSION" aarch64-linux-android x86_64-linux-android
           cargo +"$RUST_VERSION" install cargo-ndk --version 4.1.2 --locked
-          sdkmanager "platform-tools" "platforms;android-37" "build-tools;36.0.0" "ndk;28.2.13676358" "emulator" "system-images;android-35;google_apis;x86_64"
+      - name: Install Android platform and build tools
+        run: |
+          sdkmanager --version
+          sdkmanager "platforms;android-37"
+          sdkmanager "build-tools;36.0.0"
+      - name: Install NDK
+        run: |
+          sdkmanager "ndk;28.2.13676358"
+          test -f "$ANDROID_HOME/ndk/28.2.13676358/source.properties"
           echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/28.2.13676358" >> "$GITHUB_ENV"
       - name: Install Gradle
         run: |
@@ -70,8 +79,13 @@ jobs:
             android/app/build/outputs/apk/debug/SHA256SUMS.txt
             android/native/Cargo.lock
           if-no-files-found: error
+      - name: Install emulator and system image
+        run: |
+          sdkmanager "emulator"
+          sdkmanager "system-images;android-35;google_apis;x86_64"
       - name: Boot API 35 emulator and check UI callback
         run: |
+          echo "PROBE_EMULATOR_STARTED=1" >> "$GITHUB_ENV"
           test -e /dev/kvm
           sudo chmod a+rw /dev/kvm
           echo no | avdmanager create avd -n ytm-probe -k 'system-images;android-35;google_apis;x86_64' --force
@@ -87,7 +101,13 @@ jobs:
           adb exec-out screencap -p > "$RUNNER_TEMP/probe-screen.png"
       - name: Collect emulator diagnostics
         if: always()
-        run: adb logcat -d > "$RUNNER_TEMP/probe-logcat.txt" || true
+        run: |
+          if command -v adb >/dev/null && [ "${PROBE_EMULATOR_STARTED:-0}" = 1 ]; then
+            timeout 15 adb devices -l > "$RUNNER_TEMP/probe-devices.txt" 2>&1 || true
+            timeout 15 adb logcat -d > "$RUNNER_TEMP/probe-logcat.txt" 2>&1 || true
+          else
+            printf "No emulator started; see failing setup/build step.\n" > "$RUNNER_TEMP/probe-logcat.txt"
+          fi
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -96,9 +116,13 @@ jobs:
             ${{ runner.temp }}/probe-logcat.txt
             ${{ runner.temp }}/emulator.log
             ${{ runner.temp }}/probe-screen.png
+            ${{ runner.temp }}/probe-devices.txt
       - name: Stop emulator
         if: always()
-        run: adb emu kill || true
+        run: |
+          if [ "${PROBE_EMULATOR_STARTED:-0}" = 1 ]; then
+            timeout 15 adb emu kill || true
+          fi
 
   desktop:
     strategy:
@@ -119,4 +143,5 @@ jobs:
       - run: cargo +1.100.1 check --locked
       - run: cargo +1.100.1 build --release --locked
       - run: cargo +1.100.1 test --locked
-      - run: cargo +1.100.1 clippy --locked --all-targets -- -D warnings
+      - if: ${{ !cancelled() }}
+        run: cargo +1.100.1 clippy --locked --all-targets -- -D warnings

@@ -78,10 +78,19 @@ N = not applicable. Actual status: untested/unimplemented unless explicitly note
 ## Phase 1 evidence
 
 - Separate native development probe and Gradle project added; desktop Cargo manifest,
-  lockfile, and production Rust source remain unchanged.
+  lockfile, and production Rust behavior remain unchanged; the translation test now
+  also scans Android Rust source.
 - Probe tests eframe UI callback, editable field and a short rodio sine tone.
   It is not the real Home page or a song; no parity row is marked complete.
 - Local shell cannot resolve github.com and has no cargo/rustc/adb/sdkmanager/Gradle.
   No local compilation or emulator run was possible. CI results must be checked.
+- CI run 48291806359: Windows and Linux cargo check and release build succeeded.
+  Linux tests: 1003 passed, 1 failed, 44 ignored. The failure reported six unused
+  Android translation IDs because the test only scanned src/. Extend the test
+  to scan android/native/src as well; this is a proposed fix pending a rerun.
+- Android SDK command-line tools setup succeeded, but the combined toolchain
+  step failed before compilation. Its job log was unavailable (HTTP 404); the
+  workflow now separates SDK packages, NDK, and emulator setup and bounds
+  diagnostic adb commands to avoid waiting indefinitely for a missing device.
 - Initial native lock resolution and actual dependency/API compatibility are pending.
 - PR must not be opened until required desktop clippy/tests and app runtime tests pass.
