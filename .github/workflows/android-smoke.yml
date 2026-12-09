@@ -107,6 +107,15 @@ jobs:
         run: |
           sdkmanager "emulator"
           sdkmanager "system-images;android-35;google_apis;x86_64"
+      - name: Install emulator host runtime libraries
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libpulse0 libnss3 libx11-6 libx11-xcb1 libxcb1 libxcb-cursor0 libxkbcommon0 libxkbcommon-x11-0 libgl1 libegl1 libgbm1 libasound2t64
+          ldd "$ANDROID_HOME/emulator/qemu/linux-x86_64/qemu-system-x86_64" | tee "$RUNNER_TEMP/emulator-host-libraries.txt"
+          if grep -F 'not found' "$RUNNER_TEMP/emulator-host-libraries.txt"; then
+            echo "Unresolved emulator host libraries"
+            exit 1
+          fi
       - name: Boot API 35 emulator and check UI callback
         run: |
           test -e /dev/kvm
@@ -165,6 +174,7 @@ jobs:
             ${{ runner.temp }}/emulator.log
             ${{ runner.temp }}/probe-screen.png
             ${{ runner.temp }}/probe-devices.txt
+            ${{ runner.temp }}/emulator-host-libraries.txt
       - name: Stop emulator
         if: always()
         run: |

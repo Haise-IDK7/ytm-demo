@@ -126,3 +126,10 @@ N = not applicable. Actual status: untested/unimplemented unless explicitly note
   (Too Many Requests), before the emulator test. Added bounded retries on
   transient network errors, limited Gradle workers, and cached resolved Maven
   dependencies before emulator execution. Correction pending CI validation.
+
+- CI run 48335617694: both Android ABIs, debug APK signing/assembly, Gradle
+  cache save, Windows/Linux builds, tests and Clippy succeeded. Debug artifact
+  16300018613 was uploaded. Emulator startup failed before APK installation:
+  qemu-system-x86_64 could not load libpulse.so.0 (exit 127). The workflow now
+  installs Ubuntu 24.04 emulator host audio/graphics libraries and checks the
+  QEMU executable with ldd. This fix still requires runtime validation.
