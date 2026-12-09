@@ -23,9 +23,7 @@ rustup target add --toolchain 1.100.1 aarch64-linux-android x86_64-linux-android
 cargo +1.100.1 install cargo-ndk --version 4.1.2 --locked
 sdkmanager "platform-tools" "platforms;android-37.0" "build-tools;36.0.0" "ndk;28.2.13676358"
 export ANDROID_NDK_HOME="$ANDROID_HOME/ndk/28.2.13676358"
-# Seed the separate lock from the original to preserve compatible dependencies.
-test -f android/native/Cargo.lock || cp Cargo.lock android/native/Cargo.lock
-cargo +1.100.1 metadata --manifest-path android/native/Cargo.toml --format-version 1 > /dev/null
+cargo +1.100.1 metadata --manifest-path android/native/Cargo.toml --locked --format-version 1 > /dev/null
 cargo +1.100.1 ndk -t arm64-v8a -t x86_64 --platform 26 \
   -o android/app/src/main/jniLibs build --manifest-path android/native/Cargo.toml --locked
 gradle -p android :app:assembleDebug
@@ -35,9 +33,8 @@ adb logcat -s YtmAndroidProbe
 ```
 
 Gradle must be 9.3.1, available at https://services.gradle.org/distributions/gradle-9.3.1-bin.zip.
-The native lockfile must be reviewed and committed after the first successful resolution;
-the initial probe does not contain a fabricated lockfile. The CI workflow uploads the
-resolved lockfile with its debug build. Do not distribute it as a release.
+The native lockfile is committed from CI run 48310069255 and used with --locked.
+The CI workflow uploads it with its debug build. Do not distribute it as a release.
 
 Manual checks: see the probe heading, enter accented text via the soft keyboard,
 tap the tone button, confirm audible 440 Hz output, rotate and reopen the app.

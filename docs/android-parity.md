@@ -108,3 +108,14 @@ N = not applicable. Actual status: untested/unimplemented unless explicitly note
   Added explicit AppCompat 1.7.1 and AndroidX Core 1.17.0 dependencies; awaiting
   CI. The native lock is now preserved separately before APK assembly.
   This is still a probe, not the shared player or a functional music client.
+
+- CI run 48310069255: both native ABIs and signed debug APK assembled successfully;
+  Windows and Linux checks, builds, tests and Clippy all passed. Artifact 16287353806
+  contains the debug APK; artifact 16287693012 contains the generated lockfile.
+  Emulator setup installed the image, but boot timed out (exit 124) before adb
+  detected a device; APK install and UI callback were not reached. The precise
+  emulator startup cause is not established. The workflow now pins Ubuntu 24.04,
+  uses swiftshader instead of deprecated swiftshader_indirect, checks KVM, reports
+  emulator exits and prints startup diagnostics. The generated Cargo.lock was
+  recovered from that run's complete PROBE_LOCK output and committed; next CI
+  checks it with --locked. No real Home page or song playback yet.
