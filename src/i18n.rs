@@ -17,9 +17,20 @@ use std::sync::{Mutex, OnceLock};
 use fluent_templates::fluent_bundle::FluentValue;
 use fluent_templates::{LanguageIdentifier, Loader};
 
+#[cfg(not(target_os = "android"))]
 fluent_templates::static_loader! {
     static LOCALES = {
         locales: "./locales",
+        fallback_language: "en-US",
+        // The marks Fluent puts around a variable keep it in order in right-to-left text,
+        // which the interface's text already lays out by itself; drawn, they'd show as boxes.
+        customise: |bundle| bundle.set_use_isolating(false),
+    };
+}
+#[cfg(target_os = "android")]
+fluent_templates::static_loader! {
+    static LOCALES = {
+        locales: "../../locales",
         fallback_language: "en-US",
         // The marks Fluent puts around a variable keep it in order in right-to-left text,
         // which the interface's text already lays out by itself; drawn, they'd show as boxes.

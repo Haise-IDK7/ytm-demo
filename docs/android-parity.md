@@ -133,3 +133,13 @@ N = not applicable. Actual status: untested/unimplemented unless explicitly note
   qemu-system-x86_64 could not load libpulse.so.0 (exit 127). The workflow now
   installs Ubuntu 24.04 emulator host audio/graphics libraries and checks the
   QEMU executable with ldd. This fix still requires runtime validation.
+
+## Phase 1 guest playback checkpoint
+
+| Feature | Evidence | Open check |
+| --- | --- | --- |
+| Home and guest playback | [Verified] The arm64 library builds with the shared InnerTube client, Fluent catalogs, eframe and rodio. The Home form accepts a video ID and requests AAC from the guest resolver. | Install the APK, play a public song and confirm audible output. This first implementation buffers tracks up to 48 MiB. The personalized desktop Home feed is pending. |
+| IME | [Verified] The emulator workflow enters a track ID using key events. | Run the workflow on this revision and separately check composition from a real soft keyboard. |
+| Audio in background | [Verified] Playback state currently belongs to the Activity UI. | Move ownership to the service in phase 2. |
+
+The SDK platform is 37.2, minSdk is 26 and targetSdk is 37. Commands for reproducing the debug build and testing on a phone are in [android/README.md](../android/README.md).

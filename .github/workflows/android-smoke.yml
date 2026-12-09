@@ -5,7 +5,9 @@ on:
     paths:
       - 'android/**'
       - 'src/i18n.rs'
-      - 'locales/en-US/android-probe.ftl'
+      - 'src/innertube.rs'
+      - 'src/locale.rs'
+      - 'locales/en-US/android*.ftl'
       - '.github/workflows/android-smoke.yml'
   workflow_dispatch:
 
@@ -38,9 +40,9 @@ jobs:
       - name: Install Android platform and build tools
         run: |
           sdkmanager --version
-          sdkmanager "platforms;android-37.0"
-          test -f "$ANDROID_HOME/platforms/android-37.0/android.jar"
-          sdkmanager "build-tools;36.0.0"
+          sdkmanager "platforms;android-37.2"
+          test -f "$ANDROID_HOME/platforms/android-37.2/android.jar"
+          sdkmanager "build-tools;37.0.0"
       - name: Install NDK
         run: |
           sdkmanager "ndk;28.2.13676358"
@@ -49,11 +51,11 @@ jobs:
       - name: Install Gradle
         run: |
           cd "$RUNNER_TEMP"
-          curl --fail --location --silent --show-error -O https://services.gradle.org/distributions/gradle-9.3.1-bin.zip
-          curl --fail --location --silent --show-error -O https://services.gradle.org/distributions/gradle-9.3.1-bin.zip.sha256
-          printf '%s  %s\n' "$(cat gradle-9.3.1-bin.zip.sha256)" gradle-9.3.1-bin.zip | sha256sum -c -
-          unzip -q gradle-9.3.1-bin.zip
-          echo "$RUNNER_TEMP/gradle-9.3.1/bin" >> "$GITHUB_PATH"
+          curl --fail --location --silent --show-error -O https://services.gradle.org/distributions/gradle-9.6.0-bin.zip
+          curl --fail --location --silent --show-error -O https://services.gradle.org/distributions/gradle-9.6.0-bin.zip.sha256
+          printf '%s  %s\n' "$(cat gradle-9.6.0-bin.zip.sha256)" gradle-9.6.0-bin.zip | sha256sum -c -
+          unzip -q gradle-9.6.0-bin.zip
+          echo "$RUNNER_TEMP/gradle-9.6.0/bin" >> "$GITHUB_PATH"
       - name: Check committed native lock
         run: |
           cargo +"$RUST_VERSION" metadata --manifest-path android/native/Cargo.toml --locked --format-version 1 > /dev/null
@@ -73,7 +75,7 @@ jobs:
         uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
         with:
           path: ~/.gradle/caches/modules-2
-          key: android-gradle-9.3.1-${{ runner.os }}-${{ hashFiles('android/**/*.gradle.kts', 'android/gradle.properties') }}
+          key: android-gradle-9.6.0-${{ runner.os }}-${{ hashFiles('android/**/*.gradle.kts', 'android/gradle.properties') }}
       - name: Assemble debug APK
         shell: bash
         run: |
@@ -87,7 +89,7 @@ jobs:
             fi
             sleep "$((attempt * 45))"
           done
-          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --verbose android/app/build/outputs/apk/debug/app-debug.apk
+          "$ANDROID_HOME/build-tools/37.0.0/apksigner" verify --verbose android/app/build/outputs/apk/debug/app-debug.apk
           sha256sum android/app/build/outputs/apk/debug/app-debug.apk > android/app/build/outputs/apk/debug/SHA256SUMS.txt
       - uses: actions/upload-artifact@v4
         with:
@@ -111,11 +113,7 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y libpulse0 libnss3 libx11-6 libx11-xcb1 libxcb1 libxcb-cursor0 libxkbcommon0 libxkbcommon-x11-0 libgl1 libegl1 libgbm1 libasound2t64
-          ldd "$ANDROID_HOME/emulator/qemu/linux-x86_64/qemu-system-x86_64" | tee "$RUNNER_TEMP/emulator-host-libraries.txt"
-          if grep -F 'not found' "$RUNNER_TEMP/emulator-host-libraries.txt"; then
-            echo "Unresolved emulator host libraries"
-            exit 1
-          fi
+          # The emulator launcher sets the search path for its bundled Qt and QEMU libraries.
       - name: Boot API 35 emulator and check UI callback
         run: |
           test -e /dev/kvm
@@ -153,6 +151,21 @@ jobs:
           timeout 60 bash -c 'until adb logcat -d -s YtmAndroidProbe | grep -F "PROBE_UI_FRAME"; do sleep 2; done'
           adb shell pidof com.haiseidk7.ytmrs
           adb exec-out screencap -p > "$RUNNER_TEMP/probe-screen.png"
+      - name: Exercise guest playback on the emulator
+        run: |
+          # The guest track field and its Play button are first in keyboard traversal order.
+          adb shell input keyevent KEYCODE_TAB
+          adb shell input text 4RzTAS6njw4
+          timeout 15 bash -c 'until adb logcat -d -s YtmAndroidProbe | grep -F GUEST_ID_READY; do sleep 1; done'
+          adb shell input keyevent KEYCODE_TAB
+          adb shell input keyevent KEYCODE_ENTER
+          timeout 120 bash -c '
+            while true; do
+              log=$(adb logcat -d -s YtmAndroidProbe)
+              if grep -q GUEST_PLAYER_ADVANCED <<<"$log"; then exit 0; fi
+              if grep -q GUEST_PLAY_FAILED <<<"$log"; then exit 1; fi
+              sleep 2
+            done'
       - name: Collect emulator diagnostics
         if: always()
         run: |

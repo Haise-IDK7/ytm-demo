@@ -2,24 +2,21 @@
 
 use android_activity::AndroidApp;
 use eframe::egui;
-use fluent_templates::Loader;
 use rodio::{DeviceSinkBuilder, MixerDeviceSink, Player, Source, source::SineWave};
 use std::time::{Duration, Instant};
 
-fluent_templates::static_loader! {
-    static LOCALES = {
-        locales: "../../locales",
-        fallback_language: "en-US",
-    };
-}
-macro_rules! tr {
-    ($id:literal) => {
-        LOCALES.lookup(&fluent_templates::langid!("en-US"), $id)
-    };
-}
+#[macro_use]
+#[path = "../../../src/i18n.rs"]
+mod i18n;
+#[path = "../../../src/locale.rs"]
+mod locale;
+#[path = "../../../src/innertube.rs"]
+mod innertube;
+mod guest;
 
 #[unsafe(no_mangle)]
 fn android_main(app: AndroidApp) {
+    i18n::init(None);
     android_logger::init_once(
         android_logger::Config::default()
             .with_max_level(log::LevelFilter::Info)
@@ -49,6 +46,7 @@ struct Tone {
 
 #[derive(Default)]
 struct Probe {
+    guest: guest::Home,
     first_frame: bool,
     query: String,
     tone: Option<Tone>,
@@ -83,6 +81,8 @@ impl eframe::App for Probe {
             self.first_frame = true;
             log::info!("PROBE_UI_FRAME");
         }
+        self.guest.ui(ui);
+        ui.separator();
         ui.heading(tr!("android-probe-title"));
         ui.label(tr!("android-probe-description"));
         ui.add_space(16.0);
