@@ -143,3 +143,12 @@ N = not applicable. Actual status: untested/unimplemented unless explicitly note
 | Audio in background | [Verified] Playback state currently belongs to the Activity UI. | Move ownership to the service in phase 2. |
 
 The SDK platform is 37.2, minSdk is 26 and targetSdk is 37. Commands for reproducing the debug build and testing on a phone are in [android/README.md](../android/README.md).
+
+- CI run 48348204428 (cc9cade): desktop builds/tests/Clippy and Android APK
+  assembly passed. API 35 emulator booted; adb install returned Success;
+  Activity launch returned Status: ok (TotalTime 2183 ms), PROBE_UI_FRAME
+  was logged and PID 2223 was present. The subsequent strict window-focus
+  wait timed out (124); the guest playback exercise was skipped. The next
+  workflow captures initial UI, logs focus, accepts fully qualified Activity
+  names, and only restarts the launcher if focus is missing. Song playback
+  remains unverified; the guest ID form is not the desktop Home feed.

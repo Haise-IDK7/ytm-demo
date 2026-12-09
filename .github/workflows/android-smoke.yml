@@ -144,6 +144,7 @@ jobs:
             sleep 3
           done
           adb devices -l
+          adb shell input keyevent KEYCODE_WAKEUP
           adb shell wm dismiss-keyguard
           adb shell settings put global window_animation_scale 0
           adb shell settings put global transition_animation_scale 0
@@ -153,10 +154,29 @@ jobs:
           adb shell am start -W -n com.haiseidk7.ytmrs/.MainActivity
           timeout 60 bash -c 'until adb logcat -d -s YtmAndroidProbe | grep -F "PROBE_UI_FRAME"; do sleep 2; done'
           adb shell pidof com.haiseidk7.ytmrs
-          # A launcher ANR on a cold emulator can cover a successfully started Activity.
-          # Stop that launcher only, then wait for Android to deliver input to our window.
-          adb shell am force-stop com.google.android.apps.nexuslauncher
-          timeout 60 bash -c 'until adb shell dumpsys window | grep -E "mCurrentFocus=.*com.haiseidk7.ytmrs/.MainActivity"; do sleep 2; done'
+          adb exec-out screencap -p > "$RUNNER_TEMP/probe-screen.png"
+          # Check the actual focus before touching the launcher. Some Android versions
+          # print a fully qualified Activity name rather than /.MainActivity.
+          for attempt in $(seq 1 20); do
+            adb shell dumpsys window > "$RUNNER_TEMP/probe-window.txt"
+            grep -E 'mCurrentFocus|mFocusedApp' "$RUNNER_TEMP/probe-window.txt" || true
+            if grep -E 'mCurrentFocus=.*com\.haiseidk7\.ytmrs/' "$RUNNER_TEMP/probe-window.txt" | grep -F MainActivity; then
+              break
+            fi
+            if [ "$attempt" = 20 ]; then
+              adb shell dumpsys activity activities > "$RUNNER_TEMP/probe-activities.txt"
+              adb exec-out screencap -p > "$RUNNER_TEMP/probe-focus-failure.png"
+              echo "Guest player window did not receive focus"
+              exit 1
+            fi
+            if [ "$attempt" = 5 ]; then
+              # Recover from a launcher ANR only when focus was not obtained.
+              adb shell am force-stop com.google.android.apps.nexuslauncher
+              adb shell wm dismiss-keyguard
+              adb shell am start -W -n com.haiseidk7.ytmrs/.MainActivity
+            fi
+            sleep 3
+          done
           adb exec-out screencap -p > "$RUNNER_TEMP/probe-screen.png"
       - name: Exercise guest playback on the emulator
         run: |
@@ -194,6 +214,9 @@ jobs:
             ${{ runner.temp }}/probe-logcat.txt
             ${{ runner.temp }}/emulator.log
             ${{ runner.temp }}/probe-screen.png
+            ${{ runner.temp }}/probe-focus-failure.png
+            ${{ runner.temp }}/probe-window.txt
+            ${{ runner.temp }}/probe-activities.txt
             ${{ runner.temp }}/probe-devices.txt
             ${{ runner.temp }}/emulator-host-libraries.txt
       - name: Stop emulator
