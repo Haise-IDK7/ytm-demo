@@ -26,4 +26,7 @@ android {
 }
 dependencies {
     implementation("androidx.games:games-activity:4.4.0")
+    // GameActivity exposes these types in its public Java superclass/interfaces.
+    implementation("androidx.appcompat:appcompat:1.7.1")
+    implementation("androidx.core:core:1.17.0")
 }

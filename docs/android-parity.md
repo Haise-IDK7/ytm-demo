@@ -100,3 +100,11 @@ N = not applicable. Actual status: untested/unimplemented unless explicitly note
   installation failed: `Failed to find package 'platforms;android-37'` (exit 1).
   The package ID is now `platforms;android-37.0`; minSdk 26 and targetSdk 37
   remain unchanged. This correction still needs CI validation.
+
+- CI run 48308641679: SDK, NDK, Gradle, native dependency resolution and both
+  Android ABI builds succeeded. APK assembly failed at compileDebugKotlin and
+  processDebugResources: AppCompatActivity, OnApplyWindowInsetsListener and
+  Theme.AppCompat.DayNight.NoActionBar were missing from the classpath/resources.
+  Added explicit AppCompat 1.7.1 and AndroidX Core 1.17.0 dependencies; awaiting
+  CI. The native lock is now preserved separately before APK assembly.
+  This is still a probe, not the shared player or a functional music client.

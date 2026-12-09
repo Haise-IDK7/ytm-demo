@@ -11,7 +11,8 @@ a debug APK is incompatible with a differently signed APK without uninstalling.
 - Rust 1.100.1, targets aarch64-linux-android and x86_64-linux-android
 - cargo-ndk 4.1.2, JDK 17, Gradle 9.3.1 (installed separately until wrapper is generated)
 - Android SDK platform 37.0, Build Tools 36.0.0, NDK 28.2.13676358
-- AGP 9.1.1; GameActivity 4.4.0 as required by android-activity 0.6.1
+- AGP 9.1.1; GameActivity 4.4.0 as required by android-activity 0.6.1;
+  AppCompat 1.7.1 and AndroidX Core 1.17.0 for GameActivity superclass/interfaces
 - minSdk 26, targetSdk 37
 
 From the repository root, in Bash with Android SDK command line tools and JDK installed:
