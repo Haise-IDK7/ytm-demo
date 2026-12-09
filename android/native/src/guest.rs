@@ -115,6 +115,9 @@ impl Home {
             ui.heading(tr!("settings-home"));
             ui.label(tr!("android-track-id"));
             let field = ui.text_edit_singleline(&mut self.id);
+            if field.gained_focus() {
+                log::info!("GUEST_FIELD_FOCUSED");
+            }
             let id = self.id.trim();
             let valid = id.len() == 11
                 && id
