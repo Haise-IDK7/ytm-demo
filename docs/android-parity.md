@@ -94,3 +94,9 @@ N = not applicable. Actual status: untested/unimplemented unless explicitly note
   diagnostic adb commands to avoid waiting indefinitely for a missing device.
 - Initial native lock resolution and actual dependency/API compatibility are pending.
 - PR must not be opened until required desktop clippy/tests and app runtime tests pass.
+
+- CI run 48297602671: Windows and Linux check, release build, tests and Clippy
+  all succeeded. Android Rust and cargo-ndk installation succeeded; SDK package
+  installation failed: `Failed to find package 'platforms;android-37'` (exit 1).
+  The package ID is now `platforms;android-37.0`; minSdk 26 and targetSdk 37
+  remain unchanged. This correction still needs CI validation.
