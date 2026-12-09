@@ -22,13 +22,18 @@ jobs:
       RUST_VERSION: 1.100.1
     steps:
       - uses: actions/checkout@v5
+      - name: Select JDK 17
+        run: echo "JAVA_HOME=$JAVA_HOME_17_X64" >> "$GITHUB_ENV"
+      - name: Set up Android SDK command-line tools
+        uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd # v4
+        with:
+          cmdline-tools-version: '15859902'
+          packages: 'platform-tools'
       - name: Install toolchain
         run: |
-          echo "JAVA_HOME=$JAVA_HOME_17_X64" >> "$GITHUB_ENV"
           rustup toolchain install "$RUST_VERSION"
           rustup target add --toolchain "$RUST_VERSION" aarch64-linux-android x86_64-linux-android
           cargo +"$RUST_VERSION" install cargo-ndk --version 4.1.2 --locked
-          (set +o pipefail; yes | sdkmanager --licenses >/dev/null)
           sdkmanager "platform-tools" "platforms;android-37" "build-tools;36.0.0" "ndk;28.2.13676358" "emulator" "system-images;android-35;google_apis;x86_64"
           echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/28.2.13676358" >> "$GITHUB_ENV"
       - name: Install Gradle
